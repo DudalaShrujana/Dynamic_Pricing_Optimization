@@ -651,16 +651,12 @@ else:
 if not tree_like:
     base_model = trained_models.get("Random Forest")
     if base_model is not None:
-        imp = permutation_importance(
-    base_model, X_test, y_test, n_repeats=5, random_state=42, n_jobs=1
-        )
-        imp_df = (
-            pd.DataFrame(
-                {"feature": X_test.columns, "importance": imp.importances_mean}
-            )
-            .sort_values("importance", ascending=False)
-            .head(15)
-        )
+        imp = permutation_importance(base_model, X_test, y_test,
+                                     n_repeats=5, random_state=42)
+        imp_df = pd.DataFrame({
+            "feature": X_test.columns,
+            "importance": imp.importances_mean
+        }).sort_values("importance", ascending=False).head(15)
 
         plt.figure(figsize=(10, 4))
         plt.bar(imp_df["feature"], imp_df["importance"])
