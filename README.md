@@ -1,46 +1,31 @@
 # Dynamic Pricing Optimization
 
-A Machine Learning project that analyzes retail pricing, customer demand, competitor pricing, and revenue trends to build an intelligent dynamic pricing system.
+A Machine Learning and data analytics project that analyzes retail pricing, customer demand (`qty`), competitor signals, monthly revenue/demand trends, and revenue-maximizing price points on a 50,000-row retail dataset (`data/retail_price_data.csv`).
 
-# Project Overview
+## Project Overview
 
-This project focuses on:
+This project combines exploratory data analysis, leak-free supervised regression, price optimization, monthly time-series forecasting, product clustering, and model explainability:
 
-Exploratory Data Analysis (EDA)
-Revenue trend analysis
-Demand forecasting
-Competitor price analysis
-Machine Learning price prediction
-Model comparison using regression metrics
+- **Exploratory Data Analysis (EDA):** Inspects distributions, monthly revenue/quantity trends, top-revenue products, lagged competitor price gaps, and feature correlations.
+- **Leak-Free Price & Demand Modeling:** Trains regression models to predict `unit_price` and a Random Forest model to predict `qty` using a chronological train/test split and training-only preprocessing.
+- **Price Optimization:** Evaluates candidate prices around a product's current `unit_price` using the trained demand model to identify revenue-maximizing price points.
+- **Time-Series Forecasting & Segmentation:** Forecasts monthly revenue and demand (`SARIMAX` when sufficient history is present, with a moving-average fallback) and segments products into clusters with `KMeans`.
+- **Model Explainability:** Computes permutation feature importance on the held-out test set.
 
-The system helps businesses make data-driven pricing decisions.
+## Tech Stack
 
-# Technologies Used
-Programming Language
-Python
-Libraries
-Pandas
-NumPy
-Matplotlib
-Seaborn
-Scikit-learn
-XGBoost
-Statsmodels
-Tools
-VS Code
-Git
-GitHub
+- **Language:** Python 3.11+
+- **Data & Scientific Computing:** `pandas`, `numpy`, `scipy`
+- **Visualization:** `matplotlib`
+- **Machine Learning & Forecasting:** `scikit-learn`, `xgboost`, `statsmodels`
+- **Tooling:** VS Code, Git, GitHub
 
+## Project Structure
 
-
-# Project Structure
-
-```bash
+```text
 Dynamic_Pricing/
-│
 ├── data/
 │   └── retail_price_data.csv
-│
 ├── screenshots/
 │   ├── correlation_heatmap.png
 │   ├── unit_price_distribution.png
@@ -48,205 +33,61 @@ Dynamic_Pricing/
 │   ├── qty_distribution.png
 │   ├── monthly_revenue_trend.png
 │   └── model_comparison.png
-│
 ├── src/
 │   └── dynamic_pricing.py
-│
 ├── requirements.txt
 ├── README.md
-├── .gitignore
-│
-└── venv/
+└── .gitignore
 ```
- Dataset Information
 
-Dataset contains:
+## Dataset & Feature Engineering
 
-50,000 rows
-30 columns
+- **Dataset Shape:** `50,000` rows and `30` raw columns (`0` duplicate rows after deduplication).
+- **Core Columns:** `unit_price`, `qty`, `total_price`, `comp_1`, `comp_2`, `comp_3`, `fp1`, `fp2`, `fp3`, `customers`, `holiday`, `weekend`, and date/product fields.
+- **Leakage & Split Hygiene:**
+  - Splits data chronologically (`month_year_dt`, 80% train / 20% test) rather than randomly shuffling rows across time.
+  - Computes IQR outlier caps, lag/rolling fallbacks, and category elasticity from training data to avoid data leakage.
+  - Excludes target-derived same-row fields (`revenue`, `total_price`, `qty`) from the `unit_price` feature set (`X`) and excludes `revenue` / `total_price` from the `qty` feature set (`Xd`).
 
-Important features:
+## Workflow & Key Outputs
 
-| Feature     | Description             |
-| ----------- | ----------------------- |
-| unit_price  | Product selling price   |
-| qty         | Quantity sold           |
-| total_price | Total transaction value |
-| comp_1      | Competitor 1 price      |
-| comp_2      | Competitor 2 price      |
-| comp_3      | Competitor 3 price      |
-| revenue     | Revenue generated       |
-| customers   | Customer count          |
-| holiday     | Holiday indicator       |
+1. **Data Loading & Cleaning:** Standardizes column names, removes duplicates, coerces numeric types, imputes missing values, parses dates, and applies train-fitted IQR bounds.
+2. **EDA:** Generates price/quantity histograms, monthly revenue and demand trend lines, top-15 revenue products, lagged competitor price gap distributions, a numeric correlation heatmap, and top-1% revenue share (`0.010` / 1.0% by definition of the 99th percentile).
+3. **Price Prediction (`target = unit_price`):** Compares `Random Forest`, `XGBoost`, `Linear Regression`, and `Ridge Regression` on the held-out test set:
 
-# Workflow
+| Model | MAE | RMSE | R² |
+| :--- | :---: | :---: | :---: |
+| **Random Forest** | `1.2561` | `1.7001` | `0.9992` |
+| **XGBoost** | `1.4847` | `1.9749` | `0.9989` |
+| **Linear Regression** | `7.6998` | `10.3098` | `0.9696` |
+| **Ridge Regression** | `7.6999` | `10.3098` | `0.9696` |
 
-1. Data Loading
+- **Best Price Model:** `Random Forest` (lowest held-out MAE and RMSE).
 
-Dataset is loaded using Pandas.
+4. **Demand Model (`target = qty`):** Random Forest achieves `MAE: 0.2522`, `RMSE: 0.6804`, and `R2: 0.9962` on the held-out test set.
+5. **Price Optimization:** Evaluates a ±25% price grid around a sample product's current price (`102.27`) and suggests `127.84` (`pred_qty: 6.50`, `pred_revenue: 830.61`) under the fitted demand model.
+6. **Time-Series Forecasting & Clustering:** Forecasts 6 monthly steps for `revenue` and `qty`, and groups products into 4 `KMeans` clusters (`1`: 22, `0`: 14, `3`: 14, `2`: 2).
+7. **Explainability:** Evaluates top feature drivers using `permutation_importance` (`n_jobs=1` on Windows for reliable execution).
 
-df = pd.read_csv("data/retail_price_data.csv")
-2. Data Cleaning
+## Limitations & Future Work
 
-Performed operations:
+- **Observational Data Caveat:** Historical retail data reflects past pricing and demand patterns; optimal price suggestions depend on model assumptions and do not replace controlled A/B pricing experiments or inventory/margin constraints.
+- **Potential Extensions:** Package reusable training/inference functions into modular scripts, add unit tests, and wrap the pricing simulator in a Streamlit or FastAPI interface.
 
-Duplicate removal
-Date conversion
-Missing value handling
-Feature engineering
+## How to Run Locally
 
-# Output:
-
-Shape : (50000, 30)
-Duplicate rows: 0
-Exploratory Data Analysis (EDA)
-
-EDA helps understand pricing behavior, demand patterns, and relationships between variables.
-
-## Distribution of Unit Price
-Most products are in low-to-medium price ranges
-Few expensive products create a long-tail distribution
-
-## Distribution of Total Price
-Most transactions are low-value purchases
-Few transactions contribute very high revenue
-
-## Distribution of Quantity Sold
-Small quantities are sold more frequently
-High quantity purchases are less common
-
-Monthly Revenue Trend
-Revenue changes month-to-month
-Seasonal fluctuations are visible
-
-Correlation Heatmap
-
-Shows relationships between numerical features.
-
-## Key insights:
-
-Revenue strongly correlates with quantity
-Competitor prices affect product pricing
-Lag prices influence future pricing
-
-# Machine Learning Models Used
-
-The project compares multiple regression algorithms.
-
-| Model             | Purpose                     |
-| ----------------- | --------------------------- |
-| Linear Regression | Baseline prediction model   |
-| Ridge Regression  | Reduces overfitting         |
-| Random Forest     | Ensemble learning           |
-| XGBoost           | Advanced boosting algorithm |
-
-## Evaluation Metrics
-
-# Measures average prediction error.
-
-Formula:
-
- MAE = Average(|Actual - Predicted|)
-
-Lower MAE = Better model
-
-## RMSE (Root Mean Squared Error)
-
-Penalizes large prediction errors more heavily.
-
-Formula:
-
-RMSE = sqrt(mean((Actual - Predicted)^2))
-
-Lower RMSE = Better model
-
-## R² Score
-
-Measures how well the model explains the data.
-
-Range:
-
-1 → Perfect prediction
-0 → Poor prediction
-
-Higher R² = Better model
-
-## Model Comparison Output
-
-Model comparison (Price prediction):
-
-Model                  MAE         RMSE        R2
-Linear Regression      0.0000      0.0000      1.0000
-Ridge Regression       0.0043      0.0065      1.0000
-Random Forest          0.2714      0.7287      0.9998
-XGBoost                0.7258      1.0825      0.9996
-
-## Best model selected:
-
-Best price model: Linear Regression
-
-## Key Insights
-
-Revenue depends strongly on:
-Product pricing
-Quantity sold
-Competitor prices
-Competitor pricing directly affects market behavior
-Linear Regression performed best on this dataset
-Seasonal trends impact revenue and demand
-
-## Future Improvements
-Possible future enhancements:
-
-Real-time pricing engine
-Flask or Streamlit deployment
-Dashboard integration
-Deep Learning models
-Live competitor pricing APIs
-
-## How to Run the Project
-
-Clone Repository
-git clone https://github.com/YOUR_USERNAME/Dynamic_Pricing_Optimization.git
-
-## Create Virtual Environment
-python -m venv venv
-
-## Activate environment:
-
-Windows
-
-venv\Scripts\activate
-
-## Install Requirements
-
+```bash
+git clone [https://github.com/DudalaShrujana/Dynamic_Pricing_Optimization.git](https://github.com/DudalaShrujana/Dynamic_Pricing_Optimization.git)
+cd Dynamic_Pricing_Optimization
+python -m venv .venv
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
-## Run Project
-
 python src/dynamic_pricing.py
+```
 
-## Requirements
-
-pandas
-numpy
-matplotlib
-seaborn
-scikit-learn
-xgboost
-statsmodels
-
-## Applications
-
-E-commerce pricing
-Retail analytics
-Revenue optimization
-Demand forecasting
-Smart pricing systems
+*(On macOS/Linux, activate the virtual environment with `source .venv/bin/activate`.)*
 
 ## Author
 
-Shrujana
-
-GitHub:
-https://github.com/DudalaShrujana
+**Dudala Shrujana**  
+GitHub: [https://github.com/DudalaShrujana](https://github.com/DudalaShrujana)
